@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Sistema Experto para Diagnóstico de Enfermedades Comunes - Orientación médica basada en inteligencia artificial">
+    <title>{% block titulo %}Sistema Experto de Salud{% endblock %}</title>
+
+    <!-- Bootstrap 5 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Estilos personalizados -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+
+<!-- ==================== SIDEBAR ==================== -->
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <div class="logo-contenedor">
+            <div class="logo-icono">
+                <i class="bi bi-heart-pulse-fill"></i>
+            </div>
+            <div class="logo-texto">
+                <span class="logo-titulo">SaludExpert</span>
+                <span class="logo-subtitulo">Sistema Diagnóstico</span>
+            </div>
+        </div>
+    </div>
+
+    <nav class="sidebar-nav">
+        <div class="nav-seccion">
+            <span class="nav-etiqueta">Principal</span>
+            <a href="{{ url_for('dashboard') }}" class="nav-enlace {% if request.endpoint == 'dashboard' %}activo{% endif %}">
+                <i class="bi bi-speedometer2"></i>
+                <span>Dashboard</span>
+            </a>
+        </div>
+        <div class="nav-seccion">
+            <span class="nav-etiqueta">Gestión</span>
+            <a href="{{ url_for('pacientes') }}" class="nav-enlace {% if request.endpoint == 'pacientes' %}activo{% endif %}">
+                <i class="bi bi-people-fill"></i>
+                <span>Pacientes</span>
+            </a>
+            <a href="{{ url_for('diagnostico') }}" class="nav-enlace {% if request.endpoint == 'diagnostico' %}activo{% endif %}">
+                <i class="bi bi-clipboard2-pulse-fill"></i>
+                <span>Nuevo Diagnóstico</span>
+            </a>
+        </div>
+        <div class="nav-seccion">
+            <span class="nav-etiqueta">Registros</span>
+            <a href="{{ url_for('historial') }}" class="nav-enlace {% if request.endpoint == 'historial' %}activo{% endif %}">
+                <i class="bi bi-clock-history"></i>
+                <span>Historial Clínico</span>
+            </a>
+            <a href="{{ url_for('reportes') }}" class="nav-enlace {% if request.endpoint == 'reportes' %}activo{% endif %}">
+                <i class="bi bi-file-earmark-pdf-fill"></i>
+                <span>Reportes PDF</span>
+            </a>
+        </div>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="aviso-medico">
+            <i class="bi bi-shield-check"></i>
+            <span>Uso orientativo. No reemplaza al médico.</span>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== CONTENIDO PRINCIPAL ==================== -->
+<div class="contenido-principal" id="contenidoPrincipal">
+
+    <!-- NAVBAR SUPERIOR -->
+    <nav class="navbar-superior">
+        <div class="navbar-izquierda">
+            <button class="btn-toggle-sidebar" id="btnToggleSidebar" title="Mostrar/ocultar menú">
+                <i class="bi bi-list"></i>
+            </button>
+            <div class="migas-pan">
+                <i class="bi bi-house-fill"></i>
+                <span class="separador">/</span>
+                <span>{% block migapan %}Inicio{% endblock %}</span>
+            </div>
+        </div>
+        <div class="navbar-derecha">
+            <!-- Toggle modo oscuro -->
+            <button class="btn-modo-oscuro" id="btnModoOscuro" title="Cambiar tema">
+                <i class="bi bi-moon-stars-fill" id="iconoTema"></i>
+            </button>
+            <div class="info-sistema">
+                <div class="sistema-badge">
+                    <i class="bi bi-activity"></i>
+                    <span>Sistema Activo</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- MENSAJES FLASH -->
+    <div class="contenedor-alertas">
+        {% with mensajes = get_flashed_messages(with_categories=true) %}
+            {% if mensajes %}
+                {% for categoria, mensaje in mensajes %}
+                <div class="alert alert-{{ categoria }} alert-dismissible fade show alerta-flash" role="alert">
+                    <i class="bi {% if categoria == 'success' %}bi-check-circle-fill{% elif categoria == 'danger' %}bi-x-circle-fill{% elif categoria == 'warning' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %} me-2"></i>
+                    {{ mensaje }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- ÁREA DE PÁGINA -->
+    <main class="area-pagina">
+        {% block contenido %}{% endblock %}
+    </main>
+</div>
+
+<!-- Bootstrap 5 JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<!-- App JS personalizado -->
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

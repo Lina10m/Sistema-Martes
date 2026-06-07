@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block titulo %}Dashboard - Sistema Experto de Salud{% endblock %}
+{% block migapan %}Dashboard{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina">
+    <h1 class="titulo-pagina"><i class="bi bi-speedometer2 me-2"></i>Panel de Control</h1>
+    <p class="subtitulo-pagina">Resumen general del sistema experto de diagnóstico</p>
+</div>
+
+<!-- TARJETAS DE ESTADÍSTICAS -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="tarjeta-estadistica tarjeta-azul">
+            <div class="tarjeta-icono"><i class="bi bi-people-fill"></i></div>
+            <div class="tarjeta-info">
+                <span class="tarjeta-numero">{{ total_pacientes }}</span>
+                <span class="tarjeta-etiqueta">Pacientes Registrados</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="tarjeta-estadistica tarjeta-verde">
+            <div class="tarjeta-icono"><i class="bi bi-clipboard2-check-fill"></i></div>
+            <div class="tarjeta-info">
+                <span class="tarjeta-numero">{{ total_diagnosticos }}</span>
+                <span class="tarjeta-etiqueta">Diagnósticos Realizados</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="tarjeta-estadistica tarjeta-roja">
+            <div class="tarjeta-icono"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            <div class="tarjeta-info">
+                <span class="tarjeta-numero">{{ casos_urgencia }}</span>
+                <span class="tarjeta-etiqueta">Casos de Urgencia</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="tarjeta-estadistica tarjeta-morada">
+            <div class="tarjeta-icono"><i class="bi bi-graph-up-arrow"></i></div>
+            <div class="tarjeta-info">
+                <span class="tarjeta-numero-sm">{{ enfermedad_frecuente }}</span>
+                <span class="tarjeta-etiqueta">Enfermedad más Frecuente</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- GRÁFICAS -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card-panel">
+            <div class="card-panel-header">
+                <h5><i class="bi bi-bar-chart-fill me-2"></i>Diagnósticos por Enfermedad</h5>
+            </div>
+            <div class="card-panel-body">
+                <canvas id="graficaEnfermedades" height="280"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card-panel">
+            <div class="card-panel-header">
+                <h5><i class="bi bi-pie-chart-fill me-2"></i>Distribución</h5>
+            </div>
+            <div class="card-panel-body">
+                <canvas id="graficaPastel" height="280"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- DIAGNÓSTICOS RECIENTES -->
+<div class="card-panel">
+    <div class="card-panel-header d-flex justify-content-between align-items-center">
+        <h5><i class="bi bi-clock-history me-2"></i>Diagnósticos Recientes</h5>
+        <a href="{{ url_for('historial') }}" class="btn btn-sm btn-outline-primary">Ver todos</a>
+    </div>
+    <div class="card-panel-body p-0">
+        <div class="table-responsive">
+            <table class="table tabla-moderna mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Paciente</th>
+                        <th>Fecha</th>
+                        <th>Diagnóstico</th>
+                        <th>Confianza</th>
+                        <th>Urgencia</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in diagnosticos_recientes %}
+                    <tr>
+                        <td><span class="badge-id">{{ d.id }}</span></td>
+                        <td><strong>{{ d.paciente.nombre if d.paciente else 'Desconocido' }}</strong></td>
+                        <td>{{ d.fecha.strftime('%d/%m/%Y %H:%M') if d.fecha else 'N/A' }}</td>
+                        <td>{{ d.enfermedad_principal or 'Indeterminado' }}</td>
+                        <td>
+                            <div class="barra-confianza-mini">
+                                <div class="barra-relleno {% if d.confianza >= 90 %}bg-success{% elif d.confianza >= 70 %}bg-info{% elif d.confianza >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
+                                     data-ancho="{{ d.confianza or 0 }}" style="width: 0%;"></div>
+                            </div>
+                            <small>{{ '%.1f'|format(d.confianza or 0) }}%</small>
+                        </td>
+                        <td>
+                            {% if d.es_urgencia %}
+                            <span class="badge bg-danger">⚠️ Urgencia</span>
+                            {% else %}
+                            <span class="badge bg-success">Normal</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('resultado', id=d.id) }}" class="btn btn-sm btn-outline-info" title="Ver detalle">
+                                <i class="bi bi-eye-fill"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center py-4 text-muted">No hay diagnósticos registrados aún.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script id="datos-dashboard" type="application/json">
+    {
+        "etiquetas": {{ etiquetas_grafica | safe }},
+        "valores": {{ valores_grafica | safe }}
+    }
+</script>
+<script>
+// Datos para las gráficas (inyectados desde Flask mediante JSON seguro)
+const datosDashboard = JSON.parse(document.getElementById('datos-dashboard').textContent);
+const etiquetasGrafica = datosDashboard.etiquetas;
+const valoresGrafica = datosDashboard.valores;
+
+// Paleta de colores moderna
+const colores = [
+    '#1a73e8','#34a853','#ea4335','#fbbc04','#9c27b0',
+    '#00acc1','#ff7043','#43a047','#e91e63','#3949ab'
+];
+
+// Gráfica de barras - Enfermedades
+const ctxBarras = document.getElementById('graficaEnfermedades');
+if (ctxBarras && etiquetasGrafica.length > 0) {
+    new Chart(ctxBarras, {
+        type: 'bar',
+        data: {
+            labels: etiquetasGrafica,
+            datasets: [{
+                label: 'Diagnósticos',
+                data: valoresGrafica,
+                backgroundColor: colores.slice(0, etiquetasGrafica.length),
+                borderRadius: 8,
+                borderSkipped: false,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, ticks: { stepSize: 1 } }
+            }
+        }
+    });
+}
+
+// Gráfica de pastel - Distribución
+const ctxPastel = document.getElementById('graficaPastel');
+if (ctxPastel && etiquetasGrafica.length > 0) {
+    new Chart(ctxPastel, {
+        type: 'doughnut',
+        data: {
+            labels: etiquetasGrafica,
+            datasets: [{
+                data: valoresGrafica,
+                backgroundColor: colores.slice(0, etiquetasGrafica.length),
+                borderWidth: 2,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 12 } }
+            }
+        }
+    });
+}
+
+// Aplicar anchos a las barras de confianza
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.barra-relleno').forEach(barra => {
+        if (barra.dataset.ancho) barra.style.width = barra.dataset.ancho + '%';
+    });
+});
+</script>
+{% endblock %}

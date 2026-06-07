@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block titulo %}Resultado del Diagnóstico #{{ diagnostico.id }} - Sistema Experto{% endblock %}
+{% block migapan %}Resultado del Diagnóstico{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina d-flex justify-content-between align-items-start flex-wrap gap-3">
+    <div>
+        <h1 class="titulo-pagina"><i class="bi bi-clipboard2-check-fill me-2"></i>Resultado del Diagnóstico</h1>
+        <p class="subtitulo-pagina">Análisis generado por el motor de inferencia — ID #{{ diagnostico.id }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('reporte_pdf', id=diagnostico.id) }}" class="btn btn-primario-custom">
+            <i class="bi bi-file-earmark-pdf-fill me-2"></i>Descargar PDF
+        </a>
+        <a href="{{ url_for('diagnostico') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-plus-circle me-2"></i>Nuevo Diagnóstico
+        </a>
+    </div>
+</div>
+
+<!-- ALERTA CRÍTICA DE URGENCIA -->
+{% if diagnostico.es_urgencia %}
+<div class="alerta-urgencia-critica animate-pulse mb-4">
+    <div class="urgencia-icono">🚨</div>
+    <div class="urgencia-contenido">
+        <h3>⚠️ ACUDA INMEDIATAMENTE A URGENCIAS</h3>
+        <p>Se ha detectado una situación de riesgo vital: dificultad respiratoria severa con temperatura
+        superior a 40°C. <strong>No espere.</strong> Llame al número de emergencias o diríjase al hospital más cercano.</p>
+        <p class="mb-0"><strong>Emergencias:</strong> 123 (Colombia) / 112 (Europa) / 911 (Internacional)</p>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <!-- COLUMNA PRINCIPAL -->
+    <div class="col-lg-8">
+
+        <!-- DIAGNÓSTICO PRINCIPAL -->
+        <div class="card-panel mb-4">
+            <div class="card-panel-header">
+                <h5><i class="bi bi-brain me-2"></i>Diagnóstico Principal</h5>
+            </div>
+            <div class="card-panel-body">
+                <div class="resultado-principal">
+                    <div class="enfermedad-nombre">{{ diagnostico.enfermedad_principal or 'Diagnóstico indeterminado' }}</div>
+
+                    <!-- Barra de confianza -->
+                    <div class="barra-confianza-contenedor mt-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold">Porcentaje de Confianza</span>
+                            <span class="badge-confianza {% if (diagnostico.confianza or 0) >= 90 %}badge-muy-alta{% elif (diagnostico.confianza or 0) >= 70 %}badge-alta{% elif (diagnostico.confianza or 0) >= 50 %}badge-media{% else %}badge-baja{% endif %}">
+                                {{ '%.1f'|format(diagnostico.confianza or 0) }}% — {{ diagnostico.nivel_confianza or 'Baja' }}
+                            </span>
+                        </div>
+                        <div class="barra-confianza-grande">
+                            <div class="barra-relleno-grande {% if (diagnostico.confianza or 0) >= 90 %}bg-success{% elif (diagnostico.confianza or 0) >= 70 %}bg-info{% elif (diagnostico.confianza or 0) >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
+                                 style="width: 0%;"
+                                 data-ancho="{{ diagnostico.confianza or 0 }}">
+                        </div>
+                        </div>
+                        <div class="escala-confianza">
+                            <span class="text-danger">Baja (0-49%)</span>
+                            <span class="text-warning">Media (50-69%)</span>
+                            <span class="text-info">Alta (70-89%)</span>
+                            <span class="text-success">Muy alta (90-100%)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RECOMENDACIONES -->
+        <div class="card-panel mb-4">
+            <div class="card-panel-header">
+                <h5><i class="bi bi-lightbulb-fill me-2 text-warning"></i>Recomendaciones Médicas</h5>
+            </div>
+            <div class="card-panel-body">
+                <div class="aviso-medico-recomendacion mb-3">
+                    <i class="bi bi-shield-exclamation me-2"></i>
+                    Estas recomendaciones son orientativas y no reemplazan la consulta médica profesional.
+                </div>
+                <ul class="lista-recomendaciones">
+                    {% for rec in diagnostico.obtener_recomendaciones() %}
+                    <li class="item-recomendacion">
+                        <i class="bi bi-check-circle-fill text-success me-2"></i>{{ rec }}
+                    </li>
+                    {% else %}
+                    <li class="text-muted">Consulte a un médico para recomendaciones personalizadas.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+
+        <!-- DIAGNÓSTICOS SECUNDARIOS -->
+        {% set secundarios = diagnostico.obtener_diagnosticos_secundarios() %}
+        {% if secundarios %}
+        <div class="card-panel mb-4">
+            <div class="card-panel-header">
+                <h5><i class="bi bi-list-ul me-2"></i>Posibles Diagnósticos Secundarios</h5>
+            </div>
+            <div class="card-panel-body">
+                <p class="text-muted small mb-3">El sistema también considera los siguientes diagnósticos con menor probabilidad:</p>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for diag_sec in secundarios %}
+                    <span class="badge-diagnostico-secundario">
+                        <i class="bi bi-clipboard2 me-1"></i>{{ diag_sec }}
+                    </span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- COLUMNA LATERAL -->
+    <div class="col-lg-4">
+        <!-- DATOS DEL PACIENTE -->
+        <div class="card-panel mb-4">
+            <div class="card-panel-header">
+                <h5><i class="bi bi-person-badge-fill me-2"></i>Datos del Paciente</h5>
+            </div>
+            <div class="card-panel-body">
+                <div class="info-paciente-lateral">
+                    <div class="avatar-paciente-grande {% if paciente and paciente.sexo == 'M' %}avatar-azul{% else %}avatar-rosa{% endif %}">
+                        {{ paciente.nombre[0].upper() if paciente else '?' }}
+                    </div>
+                    <h5 class="mt-2 mb-1">{{ paciente.nombre if paciente else 'Desconocido' }}</h5>
+                    <span class="badge {% if paciente and paciente.sexo == 'M' %}bg-info{% else %}bg-danger{% endif %}">
+                        {% if paciente and paciente.sexo == 'M' %}Masculino{% else %}Femenino{% endif %}
+                    </span>
+                </div>
+                <table class="table table-sm mt-3 mb-0">
+                    <tr><td class="text-muted">Documento</td><td><code>{{ paciente.documento if paciente else '—' }}</code></td></tr>
+                    <tr><td class="text-muted">Edad</td><td>{{ paciente.edad if paciente else '—' }} años</td></tr>
+                    <tr><td class="text-muted">Temperatura</td><td>
+                        {% if diagnostico.temperatura %}
+                        <span class="{% if diagnostico.temperatura > 40 %}text-danger fw-bold{% elif diagnostico.temperatura > 38 %}text-warning{% endif %}">
+                            {{ diagnostico.temperatura }}°C
+                        </span>
+                        {% else %}No registrada{% endif %}
+                    </td></tr>
+                    <tr><td class="text-muted">Duración</td><td>{{ diagnostico.duracion_dias or '—' }} días</td></tr>
+                    <tr><td class="text-muted">Fecha</td><td>{{ diagnostico.fecha.strftime('%d/%m/%Y %H:%M') if diagnostico.fecha else '—' }}</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <!-- SÍNTOMAS ANALIZADOS -->
+        <div class="card-panel mb-4">
+            <div class="card-panel-header">
+                <h5><i class="bi bi-ui-checks me-2"></i>Síntomas Analizados</h5>
+            </div>
+            <div class="card-panel-body">
+                <div class="d-flex flex-wrap gap-2">
+                    {% for codigo in diagnostico.obtener_sintomas() %}
+                    <span class="badge-sintoma-resultado">
+                        <span class="badge-codigo-mini">{{ codigo }}</span>
+                        {{ nombres_sintomas.get(codigo, codigo) }}
+                    </span>
+                    {% else %}
+                    <span class="text-muted">No se registraron síntomas.</span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- ACCIONES -->
+        <div class="card-panel">
+            <div class="card-panel-header">
+                <h5><i class="bi bi-gear-fill me-2"></i>Acciones</h5>
+            </div>
+            <div class="card-panel-body d-grid gap-2">
+                <a href="{{ url_for('reporte_pdf', id=diagnostico.id) }}" class="btn btn-primario-custom">
+                    <i class="bi bi-file-earmark-pdf-fill me-2"></i>Descargar Reporte PDF
+                </a>
+                <a href="{{ url_for('historial') }}?paciente_id={{ diagnostico.paciente_id }}"
+                   class="btn btn-outline-info">
+                    <i class="bi bi-clock-history me-2"></i>Ver Historial del Paciente
+                </a>
+                <a href="{{ url_for('diagnostico') }}" class="btn btn-outline-success">
+                    <i class="bi bi-plus-circle me-2"></i>Nuevo Diagnóstico
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Animación de la barra de confianza al cargar la página
+window.addEventListener('load', () => {
+    const barras = document.querySelectorAll('.barra-relleno-grande');
+    barras.forEach(barra => {
+        const ancho = barra.dataset.ancho;
+        barra.style.width = '0%';
+        setTimeout(() => {
+            barra.style.transition = 'width 1.5s ease-in-out';
+            barra.style.width = ancho + '%';
+        }, 300);
+    });
+});
+</script>
+{% endblock %}

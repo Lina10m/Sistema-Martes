@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block titulo %}Nuevo Diagnóstico - Sistema Experto de Salud{% endblock %}
+{% block migapan %}Nuevo Diagnóstico{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina">
+    <h1 class="titulo-pagina"><i class="bi bi-clipboard2-pulse-fill me-2"></i>Motor de Diagnóstico</h1>
+    <p class="subtitulo-pagina">Seleccione los síntomas del paciente para iniciar el análisis del sistema experto</p>
+</div>
+
+<form method="POST" action="{{ url_for('procesar_diagnostico') }}" id="formDiagnostico">
+
+    <!-- SELECCIÓN DE PACIENTE -->
+    <div class="card-panel mb-4">
+        <div class="card-panel-header">
+            <h5><i class="bi bi-person-check-fill me-2"></i>Paso 1 — Seleccionar Paciente</h5>
+        </div>
+        <div class="card-panel-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">Paciente <span class="text-danger">*</span></label>
+                    <select name="paciente_id" class="form-select form-select-lg" required id="selectPaciente">
+                        <option value="">— Seleccione un paciente —</option>
+                        {% for p in pacientes %}
+                        <option value="{{ p.id }}">{{ p.nombre }} — Doc: {{ p.documento }} — {{ p.edad }} años</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Temperatura (°C)</label>
+                    <input type="number" name="temperatura" class="form-control form-control-lg"
+                           step="0.1" min="35" max="45" placeholder="Ej: 38.5" id="inputTemperatura">
+                    <div class="form-text">Opcional. Importante para detectar urgencias.</div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold">Duración (días)</label>
+                    <input type="number" name="duracion_dias" class="form-control form-control-lg"
+                           min="1" max="365" placeholder="Ej: 3">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ALERTA DE URGENCIA AUTOMÁTICA -->
+    <div class="alert alert-danger alerta-urgencia-live d-none" id="alertaUrgenciaLive">
+        <i class="bi bi-exclamation-triangle-fill fs-4 me-2"></i>
+        <strong>⚠️ POSIBLE URGENCIA DETECTADA:</strong> La temperatura ingresada supera los 40°C.
+        Si además hay dificultad respiratoria, acuda inmediatamente a urgencias.
+    </div>
+
+    <!-- SELECCIÓN DE SÍNTOMAS -->
+    <div class="card-panel mb-4">
+        <div class="card-panel-header d-flex justify-content-between align-items-center">
+            <h5><i class="bi bi-list-check me-2"></i>Paso 2 — Síntomas Presentes</h5>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="btnSeleccionarTodos">
+                    <i class="bi bi-check-all me-1"></i>Todos
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnLimpiarSintomas">
+                    <i class="bi bi-x-circle me-1"></i>Limpiar
+                </button>
+            </div>
+        </div>
+        <div class="card-panel-body">
+            <p class="text-muted small mb-4">
+                <i class="bi bi-info-circle me-1"></i>
+                Marque todos los síntomas que el paciente presenta actualmente. Cuantos más síntomas precise, mayor será la exactitud del diagnóstico.
+            </p>
+            <div class="row g-3" id="contenedorSintomas">
+                {% for codigo, datos in sintomas.items() %}
+                <div class="col-xl-4 col-md-6">
+                    <div class="tarjeta-sintoma" id="tarjeta-{{ codigo }}">
+                        <div class="form-check d-flex align-items-start gap-3">
+                            <input class="form-check-input checkbox-sintoma mt-1" type="checkbox"
+                                   name="sintomas" value="{{ codigo }}"
+                                   id="sintoma_{{ codigo }}">
+                            <label class="form-check-label w-100 cursor-pointer" for="sintoma_{{ codigo }}">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge-codigo">{{ codigo }}</span>
+                                    <span class="fw-semibold">{{ datos.nombre }}</span>
+                                </div>
+                                <small class="text-muted d-block mt-1">{{ datos.descripcion }}</small>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="contador-sintomas mt-4">
+                <i class="bi bi-check2-circle me-2"></i>
+                Síntomas seleccionados: <strong id="contadorSintomas">0</strong>
+                <span class="text-muted">(mínimo 1 requerido)</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- BOTÓN DE ANÁLISIS -->
+    <div class="text-center">
+        <button type="submit" class="btn-analizar" id="btnAnalizar" disabled>
+            <i class="bi bi-cpu-fill me-2"></i>
+            Analizar Síntomas y Generar Diagnóstico
+        </button>
+        <p class="text-muted small mt-3">
+            El motor de inferencia evaluará las reglas de la base de conocimiento para generar el diagnóstico más preciso.
+        </p>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const checkboxes = document.querySelectorAll('.checkbox-sintoma');
+const contador = document.getElementById('contadorSintomas');
+const btnAnalizar = document.getElementById('btnAnalizar');
+const inputTemp = document.getElementById('inputTemperatura');
+const alertaUrgencia = document.getElementById('alertaUrgenciaLive');
+
+function actualizarContador() {
+    const seleccionados = document.querySelectorAll('.checkbox-sintoma:checked').length;
+    contador.textContent = seleccionados;
+    btnAnalizar.disabled = seleccionados === 0;
+}
+
+// Resaltar tarjeta al seleccionar síntoma
+checkboxes.forEach(cb => {
+    cb.addEventListener('change', () => {
+        const tarjeta = document.getElementById(`tarjeta-${cb.value}`);
+        if (cb.checked) {
+            tarjeta.classList.add('tarjeta-sintoma-activa');
+        } else {
+            tarjeta.classList.remove('tarjeta-sintoma-activa');
+        }
+        actualizarContador();
+    });
+});
+
+// Botón seleccionar todos
+document.getElementById('btnSeleccionarTodos').addEventListener('click', () => {
+    checkboxes.forEach(cb => {
+        cb.checked = true;
+        document.getElementById(`tarjeta-${cb.value}`).classList.add('tarjeta-sintoma-activa');
+    });
+    actualizarContador();
+});
+
+// Botón limpiar selección
+document.getElementById('btnLimpiarSintomas').addEventListener('click', () => {
+    checkboxes.forEach(cb => {
+        cb.checked = false;
+        document.getElementById(`tarjeta-${cb.value}`).classList.remove('tarjeta-sintoma-activa');
+    });
+    actualizarContador();
+});
+
+// Alerta automática por temperatura crítica
+inputTemp.addEventListener('input', () => {
+    const temp = parseFloat(inputTemp.value);
+    if (temp > 40) {
+        alertaUrgencia.classList.remove('d-none');
+    } else {
+        alertaUrgencia.classList.add('d-none');
+    }
+});
+</script>
+{% endblock %}

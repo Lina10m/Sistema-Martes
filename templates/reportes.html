@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block titulo %}Reportes PDF - Sistema Experto de Salud{% endblock %}
+{% block migapan %}Reportes PDF{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina">
+    <h1 class="titulo-pagina"><i class="bi bi-file-earmark-pdf-fill me-2"></i>Generación de Reportes</h1>
+    <p class="subtitulo-pagina">Descarga reportes PDF de los diagnósticos realizados</p>
+</div>
+
+<div class="card-panel">
+    <div class="card-panel-header">
+        <h5><i class="bi bi-list-ul me-2"></i>Diagnósticos disponibles para reporte
+            <span class="badge bg-primary ms-2">{{ diagnosticos|length }}</span>
+        </h5>
+    </div>
+    <div class="card-panel-body p-0">
+        <div class="table-responsive">
+            <table class="table tabla-moderna mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Paciente</th>
+                        <th>Fecha</th>
+                        <th>Diagnóstico</th>
+                        <th>Confianza</th>
+                        <th>Urgencia</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in diagnosticos %}
+                    <tr>
+                        <td><span class="badge-id">{{ d.id }}</span></td>
+                        <td><strong>{{ d.paciente.nombre if d.paciente else 'Desconocido' }}</strong></td>
+                        <td>{{ d.fecha.strftime('%d/%m/%Y %H:%M') if d.fecha else 'N/A' }}</td>
+                        <td>{{ d.enfermedad_principal or 'Indeterminado' }}</td>
+                        <td>{{ '%.1f'|format(d.confianza or 0) }}% — {{ d.nivel_confianza or 'Baja' }}</td>
+                        <td>
+                            {% if d.es_urgencia %}
+                            <span class="badge bg-danger">⚠️ Urgencia</span>
+                            {% else %}
+                            <span class="badge bg-success">Normal</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="{{ url_for('resultado', id=d.id) }}" class="btn btn-sm btn-outline-info" title="Ver detalle">
+                                    <i class="bi bi-eye-fill"></i>
+                                </a>
+                                <a href="{{ url_for('reporte_pdf', id=d.id) }}" class="btn btn-sm btn-danger" title="Descargar PDF">
+                                    <i class="bi bi-file-earmark-pdf-fill me-1"></i>PDF
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-file-earmark-x fs-1 d-block mb-3 opacity-25"></i>
+                            No hay diagnósticos para generar reportes.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

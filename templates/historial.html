@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block titulo %}Historial Clínico - Sistema Experto de Salud{% endblock %}
+{% block migapan %}Historial Clínico{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina">
+    <h1 class="titulo-pagina"><i class="bi bi-clock-history me-2"></i>Historial Clínico</h1>
+    <p class="subtitulo-pagina">Consulta el registro histórico de todos los diagnósticos realizados</p>
+</div>
+
+<!-- FILTRO POR PACIENTE -->
+<div class="card-panel mb-4">
+    <form method="GET" action="{{ url_for('historial') }}" class="d-flex gap-3 align-items-end flex-wrap">
+        <div class="flex-grow-1">
+            <label class="form-label fw-semibold">Filtrar por paciente</label>
+            <select name="paciente_id" class="form-select">
+                <option value="">— Todos los pacientes —</option>
+                {% for p in pacientes %}
+                {% if paciente_filtro == p.id|string %}
+                <option value="{{ p.id }}" selected>{{ p.nombre }} — {{ p.documento }}</option>
+                {% else %}
+                <option value="{{ p.id }}">{{ p.nombre }} — {{ p.documento }}</option>
+                {% endif %}
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primario-custom">
+            <i class="bi bi-filter me-1"></i>Filtrar
+        </button>
+        {% if paciente_filtro %}
+        <a href="{{ url_for('historial') }}" class="btn btn-outline-secondary">Limpiar</a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- TABLA DE HISTORIAL -->
+<div class="card-panel">
+    <div class="card-panel-header">
+        <h5><i class="bi bi-table me-2"></i>Registros de Diagnóstico
+            <span class="badge bg-primary ms-2">{{ diagnosticos|length }}</span>
+        </h5>
+    </div>
+    <div class="card-panel-body p-0">
+        <div class="table-responsive">
+            <table class="table tabla-moderna mb-0">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Paciente</th>
+                        <th>Fecha</th>
+                        <th>Síntomas</th>
+                        <th>Diagnóstico</th>
+                        <th>Confianza</th>
+                        <th>Urgencia</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for d in diagnosticos %}
+                    <tr class="{% if d.es_urgencia %}fila-urgencia{% endif %}">
+                        <td><span class="badge-id">{{ d.id }}</span></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="avatar-inicial {% if d.paciente and d.paciente.sexo == 'M' %}avatar-azul{% else %}avatar-rosa{% endif %}">
+                                    {{ d.paciente.nombre[0] if d.paciente else '?' }}
+                                </div>
+                                <div>
+                                    <div class="fw-semibold">{{ d.paciente.nombre if d.paciente else 'Desconocido' }}</div>
+                                    <small class="text-muted">{{ d.paciente.documento if d.paciente else '' }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div>{{ d.fecha.strftime('%d/%m/%Y') if d.fecha else 'N/A' }}</div>
+                            <small class="text-muted">{{ d.fecha.strftime('%H:%M') if d.fecha else '' }}</small>
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for codigo in d.obtener_sintomas()[:4] %}
+                                <span class="badge-codigo-mini" title="{{ nombres_sintomas.get(codigo, codigo) }}">{{ codigo }}</span>
+                                {% endfor %}
+                                {% if d.obtener_sintomas()|length > 4 %}
+                                <span class="badge bg-secondary">+{{ d.obtener_sintomas()|length - 4 }}</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td><strong>{{ d.enfermedad_principal or 'Indeterminado' }}</strong></td>
+                        <td>
+                            <div class="barra-confianza-mini">
+                                <div class="barra-relleno {% if (d.confianza or 0) >= 90 %}bg-success{% elif (d.confianza or 0) >= 70 %}bg-info{% elif (d.confianza or 0) >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
+                                     data-ancho="{{ d.confianza or 0 }}" style="width: 0%;"></div>
+                            </div>
+                            <small>{{ '%.1f'|format(d.confianza or 0) }}%</small>
+                        </td>
+                        <td>
+                            {% if d.es_urgencia %}
+                            <span class="badge bg-danger">⚠️ Urgencia</span>
+                            {% else %}
+                            <span class="badge bg-success">Normal</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="{{ url_for('resultado', id=d.id) }}" class="btn btn-sm btn-outline-info" title="Ver detalle">
+                                    <i class="bi bi-eye-fill"></i>
+                                </a>
+                                <a href="{{ url_for('reporte_pdf', id=d.id) }}" class="btn btn-sm btn-outline-danger" title="Descargar PDF">
+                                    <i class="bi bi-file-earmark-pdf-fill"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-muted">
+                            <i class="bi bi-clipboard2-x fs-1 d-block mb-3 opacity-25"></i>
+                            No hay diagnósticos registrados.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Aplicar anchos a las barras de confianza
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.barra-relleno').forEach(barra => {
+        if (barra.dataset.ancho) barra.style.width = barra.dataset.ancho + '%';
+    });
+});
+</script>
+{% endblock %}

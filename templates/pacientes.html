@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% block titulo %}Pacientes - Sistema Experto de Salud{% endblock %}
+{% block migapan %}Pacientes{% endblock %}
+
+{% block contenido %}
+<div class="encabezado-pagina d-flex justify-content-between align-items-start flex-wrap gap-3">
+    <div>
+        <h1 class="titulo-pagina"><i class="bi bi-people-fill me-2"></i>Gestión de Pacientes</h1>
+        <p class="subtitulo-pagina">Registro, edición y consulta de pacientes del sistema</p>
+    </div>
+    <button class="btn btn-primario-custom" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
+        <i class="bi bi-person-plus-fill me-2"></i>Nuevo Paciente
+    </button>
+</div>
+
+<!-- BUSCADOR -->
+<div class="card-panel mb-4">
+    <form method="GET" action="{{ url_for('pacientes') }}" class="d-flex gap-3">
+        <div class="input-group">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="text" name="q" class="form-control" placeholder="Buscar por nombre o documento..."
+                   value="{{ busqueda }}" id="campoBusqueda">
+        </div>
+        <button type="submit" class="btn btn-primario-custom">Buscar</button>
+        {% if busqueda %}
+        <a href="{{ url_for('pacientes') }}" class="btn btn-outline-secondary">Limpiar</a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- TABLA DE PACIENTES -->
+<div class="card-panel">
+    <div class="card-panel-header">
+        <h5><i class="bi bi-table me-2"></i>Lista de Pacientes
+            <span class="badge bg-primary ms-2">{{ pacientes|length }}</span>
+        </h5>
+    </div>
+    <div class="card-panel-body p-0">
+        <div class="table-responsive">
+            <table class="table tabla-moderna mb-0" id="tablaPacientes">
+                <thead>
+                    <tr>
+                        <th>#ID</th>
+                        <th>Nombre Completo</th>
+                        <th>Documento</th>
+                        <th>Edad</th>
+                        <th>Sexo</th>
+                        <th>Teléfono</th>
+                        <th>Correo</th>
+                        <th>Registro</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in pacientes %}
+                    <tr>
+                        <td><span class="badge-id">{{ p.id }}</span></td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="avatar-inicial {% if p.sexo == 'M' %}avatar-azul{% else %}avatar-rosa{% endif %}">
+                                    {{ p.nombre[0].upper() }}
+                                </div>
+                                <strong>{{ p.nombre }}</strong>
+                            </div>
+                        </td>
+                        <td><code>{{ p.documento }}</code></td>
+                        <td>{{ p.edad }} años</td>
+                        <td>
+                            <span class="badge {% if p.sexo == 'M' %}bg-info{% else %}bg-danger{% endif %}">
+                                {% if p.sexo == 'M' %}Masculino{% else %}Femenino{% endif %}
+                            </span>
+                        </td>
+                        <td>{{ p.telefono or '—' }}</td>
+                        <td>{{ p.correo or '—' }}</td>
+                        <td><small>{{ p.fecha_registro.strftime('%d/%m/%Y') if p.fecha_registro else 'N/A' }}</small></td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a href="{{ url_for('diagnostico') }}?paciente_id={{ p.id }}"
+                                   class="btn btn-sm btn-outline-success" title="Nuevo diagnóstico">
+                                    <i class="bi bi-clipboard2-pulse"></i>
+                                </a>
+                                <a href="{{ url_for('historial') }}?paciente_id={{ p.id }}"
+                                   class="btn btn-sm btn-outline-info" title="Ver historial">
+                                    <i class="bi bi-clock-history"></i>
+                                </a>
+                                <button class="btn btn-sm btn-outline-warning btn-editar"
+                                        title="Editar paciente"
+                                        data-id="{{ p.id }}"
+                                        data-nombre="{{ p.nombre }}"
+                                        data-documento="{{ p.documento }}"
+                                        data-edad="{{ p.edad }}"
+                                        data-sexo="{{ p.sexo }}"
+                                        data-telefono="{{ p.telefono or '' }}"
+                                        data-correo="{{ p.correo or '' }}"
+                                        data-bs-toggle="modal" data-bs-target="#modalEditarPaciente">
+                                    <i class="bi bi-pencil-fill"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger btn-eliminar"
+                                        title="Eliminar paciente"
+                                        data-id="{{ p.id }}"
+                                        data-nombre="{{ p.nombre }}"
+                                        data-bs-toggle="modal" data-bs-target="#modalEliminar">
+                                    <i class="bi bi-trash-fill"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-person-x fs-1 d-block mb-3 opacity-25"></i>
+                            No se encontraron pacientes.
+                            {% if busqueda %}<br><small>Pruebe con otro término de búsqueda.</small>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ===== MODAL NUEVO PACIENTE ===== -->
+<div class="modal fade" id="modalNuevoPaciente" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content modal-custom">
+            <div class="modal-header modal-header-custom">
+                <h5 class="modal-title"><i class="bi bi-person-plus-fill me-2"></i>Registrar Nuevo Paciente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('crear_paciente') }}">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label">Nombre Completo <span class="text-danger">*</span></label>
+                            <input type="text" name="nombre" class="form-control" required
+                                   placeholder="Ej: Juan Carlos Pérez">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Documento <span class="text-danger">*</span></label>
+                            <input type="text" name="documento" class="form-control" required
+                                   placeholder="N° de documento">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Edad <span class="text-danger">*</span></label>
+                            <input type="number" name="edad" class="form-control" min="0" max="120" required
+                                   placeholder="Años">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Sexo <span class="text-danger">*</span></label>
+                            <select name="sexo" class="form-select" required>
+                                <option value="">Seleccionar...</option>
+                                <option value="M">Masculino</option>
+                                <option value="F">Femenino</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Teléfono</label>
+                            <input type="tel" name="telefono" class="form-control" placeholder="Número de contacto">
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">Correo Electrónico</label>
+                            <input type="email" name="correo" class="form-control" placeholder="correo@ejemplo.com">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primario-custom">
+                        <i class="bi bi-check-circle-fill me-1"></i>Registrar Paciente
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ===== MODAL EDITAR PACIENTE ===== -->
+<div class="modal fade" id="modalEditarPaciente" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content modal-custom">
+            <div class="modal-header modal-header-custom">
+                <h5 class="modal-title"><i class="bi bi-pencil-fill me-2"></i>Editar Paciente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formEditar">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label class="form-label">Nombre Completo <span class="text-danger">*</span></label>
+                            <input type="text" name="nombre" id="editNombre" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Documento <span class="text-danger">*</span></label>
+                            <input type="text" name="documento" id="editDocumento" class="form-control" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Edad <span class="text-danger">*</span></label>
+                            <input type="number" name="edad" id="editEdad" class="form-control" min="0" max="120" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Sexo <span class="text-danger">*</span></label>
+                            <select name="sexo" id="editSexo" class="form-select" required>
+                                <option value="M">Masculino</option>
+                                <option value="F">Femenino</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Teléfono</label>
+                            <input type="tel" name="telefono" id="editTelefono" class="form-control">
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label">Correo Electrónico</label>
+                            <input type="email" name="correo" id="editCorreo" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-check-circle-fill me-1"></i>Guardar Cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ===== MODAL ELIMINAR ===== -->
+<div class="modal fade" id="modalEliminar" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content modal-custom">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill me-2"></i>Confirmar Eliminación</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body text-center py-4">
+                <i class="bi bi-person-x-fill text-danger fs-1 mb-3"></i>
+                <p>¿Está seguro que desea eliminar al paciente <strong id="nombreEliminar"></strong>?</p>
+                <p class="text-muted small">Esta acción también eliminará todo su historial de diagnósticos.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form method="POST" id="formEliminar" style="display:inline;">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash-fill me-1"></i>Eliminar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Prellenar modal de edición al hacer clic en "Editar"
+document.querySelectorAll('.btn-editar').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        document.getElementById('formEditar').action = `/pacientes/editar/${id}`;
+        document.getElementById('editNombre').value = btn.dataset.nombre;
+        document.getElementById('editDocumento').value = btn.dataset.documento;
+        document.getElementById('editEdad').value = btn.dataset.edad;
+        document.getElementById('editSexo').value = btn.dataset.sexo;
+        document.getElementById('editTelefono').value = btn.dataset.telefono;
+        document.getElementById('editCorreo').value = btn.dataset.correo;
+    });
+});
+
+// Prellenar modal de eliminar
+document.querySelectorAll('.btn-eliminar').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const id = btn.dataset.id;
+        document.getElementById('formEliminar').action = `/pacientes/eliminar/${id}`;
+        document.getElementById('nombreEliminar').textContent = btn.dataset.nombre;
+    });
+});
+</script>
+{% endblock %}
